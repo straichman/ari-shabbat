@@ -10,7 +10,7 @@ const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const PRAISE = ["כׇּל הַכָּבוֹד!", "מְצֻיָּן!", "יֹפִי!", "אַלּוּף!", "וָאוּ!", "נָכוֹן!"];
 
-let W, Q = [], qi = 0, res = [], tried = false, done = false, fun = null;
+let W, Q = [], qi = 0, res = [], tried = false, done = false, fun = null, effort = null;
 
 // ---------- קול ----------
 let heVoice = null;
@@ -188,23 +188,33 @@ function finish() {
      <div class="sticker">${W.sticker}</div>
      <div style="font-size:26px">קִבַּלְתָּ מַדְבֵּקָה חֲדָשָׁה לָאַלְבּוֹם!</div>
      <hr style="border:none;border-top:3px dashed var(--line);margin:18px 0">
+     <div style="font-size:28px;font-weight:700">אֵיךְ הָיָה לְךָ? 📏</div>
+     <div class="fun effort">${EFFORT.map((x, i) => `<button class="eff" data-i="${i}"><span class="e">${x[0]}</span>${x[1]}</button>`).join("")}</div>
+     <hr style="border:none;border-top:3px dashed var(--line);margin:18px 0">
      <div style="font-size:28px;font-weight:700">מָה הָיָה הֲכִי כֵּיף? 🤔</div>
-     <div class="fun">${W.stations.map((s, i) => `<button data-i="${i}"><span class="e">${s.emoji}</span>${esc(s.title)}</button>`).join("")}</div>
+     <div class="fun funpick">${W.stations.map((s, i) => `<button data-i="${i}"><span class="e">${s.emoji}</span>${esc(s.title)}</button>`).join("")}</div>
      <div class="nav"><button class="btn go" id="send">📬 שְׁלַח לְאַבָּא</button>${window.DEMO
        ? `<a class="btn ghost" href="${location.href}" style="text-decoration:none">🔁 מֵהַהַתְחָלָה</a>`
        : `<a class="btn ghost" href="./" style="text-decoration:none">🏠 לָאַלְבּוֹם</a>`}</div>
      <div class="fb ok" id="sent"></div></div>`;
-  say(`כׇּל הַכָּבוֹד אֲרִיקוֹ! קִבַּלְתָּ ${score} כּוֹכָבִים. מָה הָיָה הֲכִי כֵּיף?`);
-  document.querySelectorAll(".fun button").forEach(b => b.onclick = () => {
-    document.querySelectorAll(".fun button").forEach(x => x.classList.remove("sel")); b.classList.add("sel");
+  say(`כׇּל הַכָּבוֹד אֲרִיקוֹ! קִבַּלְתָּ ${score} כּוֹכָבִים. אֵיךְ הָיָה לְךָ?`);
+  document.querySelectorAll(".eff").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".eff").forEach(x => x.classList.toggle("sel", x === b));
+    effort = EFFORT[+b.dataset.i][2]; say(EFFORT[+b.dataset.i][1]);
+  });
+  document.querySelectorAll(".funpick button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".funpick button").forEach(x => x.classList.toggle("sel", x === b));
     fun = W.stations[+b.dataset.i].title; say(fun);
   });
   $("#send").onclick = () => send(score, total);
 }
 
+// סרגל המאמץ (עמית, 12.12.2026): הבחירה נשלחת בשורה האחרונה של הפירוט, "מאמץ: ..."
+const EFFORT = [["😴", "קַל מִדַּי", "קל מדי"], ["🙂", "בְּדִיּוּק", "בדיוק"], ["😅", "קָשֶׁה", "קשה"]];
 async function send(score, total) {
   if (window.DEMO) { $("#sent").textContent = "זוֹ רַק דֻּגְמָה, שׁוּם דָּבָר לֹא נִשְׁלַח 🙂"; $("#send").disabled = true; return }
-  const detail = Q.map((q, i) => `${i + 1}. ${res[i] ? "✓" : "✗"} [${W.stations[q.si].title}] ${q.q}${q.show ? " (" + q.show + ")" : ""}`).join("\n");
+  const detail = Q.map((q, i) => `${i + 1}. ${res[i] ? "✓" : "✗"} [${W.stations[q.si].title}] ${q.q}${q.show ? " (" + q.show + ")" : ""}`).join("\n")
+    + "\nמאמץ: " + (effort || "-");
   const p = new URLSearchParams();
   p.append(FORM.f.name, "אריקו"); p.append(FORM.f.week, W.n); p.append(FORM.f.score, score); p.append(FORM.f.total, total);
   p.append(FORM.f.detail, detail); p.append(FORM.f.fun, fun || "-");

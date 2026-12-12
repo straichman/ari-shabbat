@@ -98,3 +98,6 @@ body{background:linear-gradient(160deg,var(--bg1),var(--bg2));background-attachm
 .newbadge{background:#ff5c8a;color:#fff;border-radius:99px;padding:1px 10px;font-size:16px}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:9}
 @media (max-width:520px){ .qbox{font-size:26px} .opt .e{font-size:54px} .tile,.slot{width:68px;height:80px;font-size:48px} .lg{height:80px;font-size:48px} }
+
+/* סרגל המאמץ (12.12.2026) */
+.fun.effort{grid-template-columns:repeat(3,1fr)}
