@@ -10,7 +10,7 @@ const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const PRAISE = ["כׇּל הַכָּבוֹד!", "מְצֻיָּן!", "יֹפִי!", "אַלּוּף!", "וָאוּ!", "נָכוֹן!"];
 
-let W, Q = [], qi = 0, res = [], tried = false, done = false, fun = null, effort = null;
+let W, Q = [], qi = 0, res = [], tried = false, done = false, fun = null, effort = null, hl = [], gw = 0, showRight = null;
 
 // ---------- קול ----------
 let heVoice = null;
@@ -74,7 +74,7 @@ function station(si) {
 
 // ---------- שאלה ----------
 function question() {
-  const it = Q[qi]; tried = false; done = false;
+  const it = Q[qi]; tried = false; done = false; gw = 0; showRight = null; hl[qi] = hl[qi] || { n: 0, w: 0 };
   let body = "";
   if (it.show) body += `<div class="show ${it.word ? "word" : ""}">${esc(it.show)}</div>`;
   if (it.t === "mc") body += `<div class="opts">${it.o.map((o, i) => {
@@ -93,10 +93,13 @@ function question() {
   $("#app").innerHTML = `<div class="card" style="border-color:${esc(st.color || "#2f6fff")}">
      <div class="qhead"><button class="spk" id="spk">🔊</button><div class="qbox">${esc(it.q)}</div></div>
      ${body}
+     <div id="gw"></div><div id="gmsg"></div>
      <div class="fb" id="fb"></div>
      <div class="nav"><button class="btn" id="next" style="display:none">${qi + 1 < Q.length ? "הַבָּא ⬅" : "סִיַּמְתִּי! 🎉"}</button></div>
      <div class="prog">${st.emoji} ${esc(st.title)} · ${qi + 1} מִתּוֹךְ ${Q.length}</div><div class="bar"><i style="width:${qi / Q.length * 100}%"></i></div></div>`;
   $("#spk").onclick = () => say(it.say || it.q);
+  Guide.box($("#gw"), Guide.stepsOf(it, "he"), { speak: say, onReveal: n => hl[qi].n = n });
+  if (it.t === "mc") showRight = () => { const b = document.querySelector(`.opt[data-i="${it.a}"]`); if (b) b.classList.add("g-right") };
   $("#next").onclick = next;
   if (it.t === "mc") document.querySelectorAll(".opt").forEach(b => b.onclick = e => {
     if (e.target.dataset.say != null) return say(it.o[+e.target.dataset.say][1]);
@@ -126,6 +129,22 @@ function success() {
 function oops(el, cls = "wrong") {
   if (el) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls) }
   const fb = $("#fb"); fb.className = "fb bad"; fb.textContent = "כִּמְעַט! נַסֵּה שׁוּב 💪"; say("כִּמְעַט! נַסֵּה שׁוּב");
+  guided();
+}
+
+// ---------- למידה מודרכת (עמית, 17.12.2026) ----------
+// עזרה בשלבים עם תמונה והקראה. טעות ראשונה: רמז בקול. טעות שנייה: כל השלבים, והתשובה הנכונה מהבהבת.
+function guided() {
+  const it = Q[qi], box = $("#gmsg"); if (!box) return;
+  gw++; hl[qi].w = gw;
+  if (gw === 1) { box.innerHTML = ""; Guide.hint(box, Guide.hintOf(it, "he"), { speak: say }) }
+  else if (gw === 2) { box.innerHTML = ""; $("#gw").innerHTML = ""; Guide.full(box, Guide.fullOf(it, "he"), "", { speak: say }); $("#fb").textContent = "בּוֹא נַעֲשֶׂה אֶת זֶה יַחַד 👇" }
+  if (gw >= 2 && showRight) showRight();
+}
+function helpNote(i) {
+  const h = hl[i]; if (!h) return "";
+  const x = []; if (h.n) x.push(`עזרה: ${h.n} שלבים`); if (h.w === 1) x.push("אחרי רמז"); if (h.w >= 2) x.push("אחרי הסבר");
+  return x.length ? ` [${x.join(", ")}]` : "";
 }
 function judge(ok, el) {
   if (done) return;
@@ -136,17 +155,19 @@ function judge(ok, el) {
 // מיון לסלים: לוחצים על פריט ואז על הסל
 function sortSetup(it) {
   let pick = null, left = it.items.length, miss = false;
+  showRight = () => { if (!pick) return; const bin = document.querySelector(`.bin[data-b="${it.items[+pick.dataset.i][2]}"]`); if (bin) bin.classList.add("g-right") };
   document.querySelectorAll(".it").forEach(b => b.onclick = () => {
     if (done) return;
     document.querySelectorAll(".it").forEach(x => x.classList.remove("pick"));
     pick = b; b.classList.add("pick"); say(it.items[+b.dataset.i][1]);
+    document.querySelectorAll(".bin").forEach(x => x.classList.remove("g-right")); if (gw >= 2 && showRight) showRight();
   });
   document.querySelectorAll(".bin").forEach(bin => bin.onclick = () => {
     if (!pick || done) return;
     const x = it.items[+pick.dataset.i];
     if (x[2] === +bin.dataset.b) {
       bin.querySelector(".in").insertAdjacentHTML("beforeend", x[0]);
-      pick.remove(); pick = null; left--;
+      pick.remove(); pick = null; left--; bin.classList.remove("g-right");
       if (!left) { mark(!miss); success() } else burst(15);
     } else { miss = true; oops(bin) }
   });
@@ -155,10 +176,13 @@ function sortSetup(it) {
 // כתיבה פונטית: בונים מילה מאותיות, לפי הסדר (מימין לשמאל)
 function buildSetup(it) {
   let k = 0, miss = false; const slots = document.querySelectorAll(".slot");
+  showRight = () => { document.querySelectorAll(".tile").forEach(t => t.classList.remove("g-right"));
+    const t = [...document.querySelectorAll(".tile")].find(t => !t.classList.contains("used") && t.textContent === it.letters[k]); if (t) t.classList.add("g-right") };
   document.querySelectorAll(".tile").forEach(t => t.onclick = () => {
     if (done) return;
     if (t.textContent === it.letters[k]) {
-      slots[k].textContent = t.textContent; slots[k].classList.add("fill"); t.classList.add("used"); k++;
+      slots[k].textContent = t.textContent; slots[k].classList.add("fill"); t.classList.add("used"); t.classList.remove("g-right"); k++;
+      if (gw >= 2 && k < it.letters.length) showRight();
       if (k === it.letters.length) { mark(!miss); say(it.w); setTimeout(success, 900) }
     } else { miss = true; oops(t) }
   });
@@ -167,11 +191,12 @@ function buildSetup(it) {
 // מציאת אות: לוחצים על כל האותיות שמחפשים
 function lettersSetup(it) {
   let left = it.grid.filter(l => l === it.find).length, miss = false;
+  showRight = () => document.querySelectorAll(".lg").forEach(b => { if (b.textContent === it.find && !b.classList.contains("right")) b.classList.add("g-right") });
   const upd = () => $("#left").textContent = left ? `נִשְׁאֲרוּ עוֹד ${left}` : "";
   upd();
   document.querySelectorAll(".lg").forEach(b => b.onclick = () => {
     if (done || b.classList.contains("right")) return;
-    if (b.textContent === it.find) { b.classList.add("right"); left--; upd(); if (!left) { mark(!miss); success() } }
+    if (b.textContent === it.find) { b.classList.add("right"); b.classList.remove("g-right"); left--; upd(); if (!left) { mark(!miss); success() } }
     else { miss = true; oops(b) }
   });
 }
@@ -213,7 +238,7 @@ function finish() {
 const EFFORT = [["😴", "קַל מִדַּי", "קל מדי"], ["🙂", "בְּדִיּוּק", "בדיוק"], ["😅", "קָשֶׁה", "קשה"]];
 async function send(score, total) {
   if (window.DEMO) { $("#sent").textContent = "זוֹ רַק דֻּגְמָה, שׁוּם דָּבָר לֹא נִשְׁלַח 🙂"; $("#send").disabled = true; return }
-  const detail = Q.map((q, i) => `${i + 1}. ${res[i] ? "✓" : "✗"} [${W.stations[q.si].title}] ${q.q}${q.show ? " (" + q.show + ")" : ""}`).join("\n")
+  const detail = Q.map((q, i) => `${i + 1}. ${res[i] ? "✓" : "✗"}${helpNote(i)} [${W.stations[q.si].title}] ${q.q}${q.show ? " (" + q.show + ")" : ""}`).join("\n")
     + "\nמאמץ: " + (effort || "-");
   const p = new URLSearchParams();
   p.append(FORM.f.name, "אריקו"); p.append(FORM.f.week, W.n); p.append(FORM.f.score, score); p.append(FORM.f.total, total);
