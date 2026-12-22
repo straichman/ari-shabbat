@@ -240,10 +240,12 @@ async function send(score, total) {
   if (window.DEMO) { $("#sent").textContent = "זוֹ רַק דֻּגְמָה, שׁוּם דָּבָר לֹא נִשְׁלַח 🙂"; $("#send").disabled = true; return }
   const detail = Q.map((q, i) => `${i + 1}. ${res[i] ? "✓" : "✗"}${helpNote(i)} [${W.stations[q.si].title}] ${q.q}${q.show ? " (" + q.show + ")" : ""}`).join("\n")
     + "\nמאמץ: " + (effort || "-");
+  if ($("#send").disabled) return;
+  $("#send").disabled = true;
   const p = new URLSearchParams();
   p.append(FORM.f.name, "אריקו"); p.append(FORM.f.week, W.n); p.append(FORM.f.score, score); p.append(FORM.f.total, total);
   p.append(FORM.f.detail, detail); p.append(FORM.f.fun, fun || "-");
-  try { await fetch(FORM.url, { method: "POST", mode: "no-cors", body: p }) } catch (e) { $("#sent").textContent = "לֹא הִצְלַחְתִּי לִשְׁלֹחַ, נַסֵּה שׁוּב"; return }
+  try { await fetch(FORM.url, { method: "POST", mode: "no-cors", body: p }) } catch (e) { $("#send").disabled = false; $("#sent").textContent = "לֹא הִצְלַחְתִּי לִשְׁלֹחַ, נַסֵּה שׁוּב"; return }
   $("#sent").textContent = "נִשְׁלַח לְאַבָּא! 🎉"; say("נִשְׁלַח לְאַבָּא!");
   $("#send").textContent = "📬 נִשְׁלַח"; $("#send").disabled = true; burst(120);
 }
