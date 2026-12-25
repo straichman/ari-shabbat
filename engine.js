@@ -1,3 +1,4 @@
+// המורה ליסה וחזרה מרווחת (עמית, 25.12.2026): שדה teacher בסט, ובכל שאלה right, wrong, intro, rev. הרכיב: teacher.js.
 // תרגול שבת של אריקו (גן חובה, הכנה לכיתה א׳). הסט נטען מ-weeks/wNN.json לפי ?w=N (בלי w: האחרון).
 // כל שאלה מוקראת בקול. התוצאות נשלחות לטופס גוגל 1_RjcGHLtk_P5wn2sHwYe2QTwVwjVQqvRVM34fnUODCM.
 const FORM = { url: "https://docs.google.com/forms/d/e/1FAIpQLSfbt14DW3iIq_9mIwMpaUROsc03Si94jkwR8q6K_iVLbtYgfA/formResponse",
@@ -10,7 +11,7 @@ const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const PRAISE = ["כׇּל הַכָּבוֹד!", "מְצֻיָּן!", "יֹפִי!", "אַלּוּף!", "וָאוּ!", "נָכוֹן!"];
 
-let W, Q = [], qi = 0, res = [], tried = false, done = false, fun = null, effort = null, hl = [], gw = 0, showRight = null;
+let TCH = {}, W, Q = [], qi = 0, res = [], tried = false, done = false, fun = null, effort = null, hl = [], gw = 0, showRight = null;
 
 // ---------- קול ----------
 let heVoice = null;
@@ -56,6 +57,8 @@ function intro() {
      <div style="font-size:20px;color:var(--muted)">🔊 לוֹחֲצִים עַל הָרַמְקוֹל וְשׁוֹמְעִים אֶת הַשְּׁאֵלָה</div>
      <div class="nav"><button class="btn go" id="start">יַאלְלָה, מַתְחִילִים! 🚀</button></div>
    </div>`;
+  TCH = W.teacher || {};
+  if (W.teacher) { Teacher.mount($("#teacher"), { name: TCH.name, face: TCH.face, speak: say }); Teacher.say(TCH.hello) }
   $("#start").onclick = () => { say("יַאלְלָה, מַתְחִילִים!"); setTimeout(() => station(0), 900) };
 }
 
@@ -91,6 +94,7 @@ function question() {
       <div class="left" id="left"></div>`;
   const st = W.stations[it.si];
   $("#app").innerHTML = `<div class="card" style="border-color:${esc(st.color || "#2f6fff")}">
+     ${it.rev ? `<div class="revtag">🔁 ${esc(it.rev.tag || "חֲזָרָה")}</div>` : ""}
      <div class="qhead"><button class="spk" id="spk">🔊</button><div class="qbox">${esc(it.q)}</div></div>
      ${body}
      <div id="gw"></div><div id="gmsg"></div>
@@ -108,7 +112,8 @@ function question() {
   if (it.t === "sort") sortSetup(it);
   if (it.t === "build") buildSetup(it);
   if (it.t === "letters") lettersSetup(it);
-  setTimeout(() => say(it.say || it.q), 250);
+  if (W.teacher && it.intro) Teacher.show(it.intro);
+  setTimeout(() => say((W.teacher && it.intro ? it.intro + ". " : "") + (it.say || it.q)), 250);
   scrollTo({ top: 0, behavior: "smooth" });
 }
 function next() {
@@ -122,23 +127,30 @@ function mark(ok) { if (!tried) { res[qi] = ok; tried = true } }
 function success() {
   done = true; const fb = $("#fb");
   const p = PRAISE[qi % PRAISE.length];
-  fb.className = "fb ok"; fb.textContent = p + " ⭐"; say(p);
+  fb.className = "fb ok"; fb.textContent = p + " ⭐";
+  if (W.teacher) Teacher.say(Q[qi].right || (gw ? TCH.fixed : "") || p); else say(p);
   $("#next").style.display = ""; burst(50);
   document.querySelector(".bar i").style.width = (qi + 1) / Q.length * 100 + "%";
 }
 function oops(el, cls = "wrong") {
   if (el) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls) }
   const fb = $("#fb"); fb.className = "fb bad"; fb.textContent = "כִּמְעַט! נַסֵּה שׁוּב 💪"; say("כִּמְעַט! נַסֵּה שׁוּב");
-  guided();
+  guided(el);
 }
 
 // ---------- למידה מודרכת (עמית, 17.12.2026) ----------
 // עזרה בשלבים עם תמונה והקראה. טעות ראשונה: רמז בקול. טעות שנייה: כל השלבים, והתשובה הנכונה מהבהבת.
-function guided() {
+// המורה: לכל תשובה שגויה תגובה משלה (wrong: רשימה לפי התשובות ב-mc, משפט אחד בשאר הסוגים). היא באה במקום הרמז.
+function wrongLine(it, el) {
+  const w = it.wrong; if (!w || !W.teacher) return "";
+  if (Array.isArray(w)) { const b = el && el.closest ? el.closest(".opt") : null; return (b && b.dataset.i != null && w[+b.dataset.i]) || "" }
+  return w;
+}
+function guided(el) {
   const it = Q[qi], box = $("#gmsg"); if (!box) return;
   gw++; hl[qi].w = gw;
-  if (gw === 1) { box.innerHTML = ""; Guide.hint(box, Guide.hintOf(it, "he"), { speak: say }) }
-  else if (gw === 2) { box.innerHTML = ""; $("#gw").innerHTML = ""; Guide.full(box, Guide.fullOf(it, "he"), "", { speak: say }); $("#fb").textContent = "בּוֹא נַעֲשֶׂה אֶת זֶה יַחַד 👇" }
+  if (gw === 1) { box.innerHTML = ""; const line = wrongLine(it, el); if (line) Teacher.say(line); else Guide.hint(box, Guide.hintOf(it, "he"), { speak: say }) }
+  else if (gw === 2) { Teacher.show(TCH.together); box.innerHTML = ""; $("#gw").innerHTML = ""; Guide.full(box, Guide.fullOf(it, "he"), "", { speak: say }); $("#fb").textContent = "בּוֹא נַעֲשֶׂה אֶת זֶה יַחַד 👇" }
   if (gw >= 2 && showRight) showRight();
 }
 function helpNote(i) {
@@ -222,7 +234,8 @@ function finish() {
        ? `<a class="btn ghost" href="${location.href}" style="text-decoration:none">🔁 מֵהַהַתְחָלָה</a>`
        : `<a class="btn ghost" href="./" style="text-decoration:none">🏠 לָאַלְבּוֹם</a>`}</div>
      <div class="fb ok" id="sent"></div></div>`;
-  say(`כׇּל הַכָּבוֹד אֲרִיקוֹ! קִבַּלְתָּ ${score} כּוֹכָבִים. אֵיךְ הָיָה לְךָ?`);
+  const bye = TCH.bye ? (score === total ? TCH.bye.all : score >= total - 3 ? TCH.bye.most : TCH.bye.some) : "";
+  if (bye) Teacher.say(bye + " אֵיךְ הָיָה לְךָ?"); else say(`כׇּל הַכָּבוֹד אֲרִיקוֹ! קִבַּלְתָּ ${score} כּוֹכָבִים. אֵיךְ הָיָה לְךָ?`);
   document.querySelectorAll(".eff").forEach(b => b.onclick = () => {
     document.querySelectorAll(".eff").forEach(x => x.classList.toggle("sel", x === b));
     effort = EFFORT[+b.dataset.i][2]; say(EFFORT[+b.dataset.i][1]);
@@ -238,7 +251,7 @@ function finish() {
 const EFFORT = [["😴", "קַל מִדַּי", "קל מדי"], ["🙂", "בְּדִיּוּק", "בדיוק"], ["😅", "קָשֶׁה", "קשה"]];
 async function send(score, total) {
   if (window.DEMO) { $("#sent").textContent = "זוֹ רַק דֻּגְמָה, שׁוּם דָּבָר לֹא נִשְׁלַח 🙂"; $("#send").disabled = true; return }
-  const detail = Q.map((q, i) => `${i + 1}. ${res[i] ? "✓" : "✗"}${helpNote(i)} [${W.stations[q.si].title}] ${q.q}${q.show ? " (" + q.show + ")" : ""}`).join("\n")
+  const detail = Q.map((q, i) => `${i + 1}. ${res[i] ? "✓" : "✗"}${helpNote(i)}${q.rev ? ` [חזרה משבוע ${q.rev.d}]` : ""} [${W.stations[q.si].title}] ${q.q}${q.show ? " (" + q.show + ")" : ""}`).join("\n")
     + "\nמאמץ: " + (effort || "-");
   if ($("#send").disabled) return;
   $("#send").disabled = true;
